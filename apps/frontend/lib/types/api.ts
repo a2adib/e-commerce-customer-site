@@ -206,8 +206,16 @@ export interface CheckoutPayload {
   address?: ShippingAddressSnapshot;
   phone?: string;
   note?: string;
-  payment_method?: "cod";
+  payment_method?: "COD" | "cod" | "stripe" | "bkash" | "sslcommerz";
   coupon_code?: string;
+}
+
+export interface StoreSettings {
+  public_id: string;
+  brand_name: string;
+  logo_url?: string | null;
+  delivery_charge: number;
+  updated_at: string;
 }
 
 // Home Page CMS Section Definitions
