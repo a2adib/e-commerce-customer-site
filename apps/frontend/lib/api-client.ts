@@ -20,6 +20,7 @@ import {
   Review,
   ReviewCreatePayload,
   ProductReviewsSummary,
+  StoreSettings,
 } from "./types/api";
 
 const API_BASE_URL =
@@ -373,8 +374,8 @@ export const api = {
 
   // Settings
   settings: {
-    async get(): Promise<{ public_id: string; brand_name: string; logo_url?: string | null; updated_at: string }> {
-      return fetchWithAuth<{ public_id: string; brand_name: string; logo_url?: string | null; updated_at: string }>("/settings", {
+    async get(): Promise<StoreSettings> {
+      return fetchWithAuth<StoreSettings>("/settings", {
         next: { revalidate: 60 },
       } as any);
     }
