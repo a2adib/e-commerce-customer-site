@@ -218,6 +218,17 @@ export interface StoreSettings {
   updated_at: string;
 }
 
+export interface GoogleLoginPayload {
+  id_token: string;
+}
+
+export interface StripeSessionResponse {
+  order_public_id: string;
+  order_number: string;
+  session_id: string;
+  checkout_url: string;
+}
+
 // Home Page CMS Section Definitions
 export interface HeroSlide {
   image_url: string;
