@@ -37,8 +37,11 @@ export async function apiClient<T = unknown>(
     headers["Content-Type"] = "application/json";
   }
 
-  const normalizedPath = path.startsWith("/api/") ? path.replace(/^\/api/, "") : path;
-  const res = await fetch(`${API_BASE}${normalizedPath}`, { ...options, headers });
+  const stripped = path.startsWith("/api/") ? path.replace(/^\/api/, "") : path;
+  const targetUrl = API_BASE
+    ? `${API_BASE}${stripped}`
+    : `/api${stripped.startsWith("/") ? stripped : `/${stripped}`}`;
+  const res = await fetch(targetUrl, { ...options, headers });
 
   if (!res.ok) {
     let detail = "An error occurred";
