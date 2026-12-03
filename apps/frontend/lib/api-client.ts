@@ -21,6 +21,7 @@ import {
   ReviewCreatePayload,
   ProductReviewsSummary,
   StoreSettings,
+  StripeSessionResponse,
 } from "./types/api";
 
 const API_BASE_URL =
@@ -193,6 +194,15 @@ export const api = {
     async getMe(): Promise<User> {
       return fetchWithAuth<User>("/auth/me");
     },
+    async loginWithGoogle(id_token: string): Promise<TokenResponse> {
+      const data = await fetchWithAuth<TokenResponse>("/auth/google", {
+        method: "POST",
+        body: JSON.stringify({ id_token }),
+      });
+      tokenStorage.setAccessToken(data.access_token);
+      tokenStorage.setRefreshToken(data.refresh_token);
+      return data;
+    },
   },
 
   // Home CMS
@@ -342,6 +352,22 @@ export const api = {
     async track(orderNumber: string, phone: string): Promise<Order> {
       return fetchWithAuth<Order>(
         `/orders/track?order_number=${encodeURIComponent(orderNumber)}&phone=${encodeURIComponent(phone)}`
+      );
+    },
+    async createStripeSession(
+      orderPublicId: string,
+      successUrl?: string,
+      cancelUrl?: string
+    ): Promise<StripeSessionResponse> {
+      return fetchWithAuth<StripeSessionResponse>(
+        `/orders/me/${orderPublicId}/stripe-session`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            success_url: successUrl,
+            cancel_url: cancelUrl,
+          }),
+        }
       );
     },
   },
