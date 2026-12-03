@@ -31,6 +31,7 @@ export default function CheckoutPage() {
   const { items, subtotal, clearCart, hasUnavailableItems } = useCart();
 
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<"COD" | "stripe">("COD");
   const [orderNote, setOrderNote] = useState("");
   const [stockError, setStockError] = useState<string | null>(null);
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
@@ -103,12 +104,34 @@ export default function CheckoutPage() {
       const order = await api.orders.checkout({
         address_id: selectedAddressId,
         note: orderNote.trim() || undefined,
-        payment_method: "COD",
+        payment_method: paymentMethod,
         coupon_code: appliedCoupon ? appliedCoupon.code : undefined,
       });
 
       // Clear the local cart state since backend checkout clears it
       clearCart();
+
+      if (paymentMethod === "stripe") {
+        try {
+          const origin = window.location.origin;
+          const stripeRes = await api.orders.createStripeSession(
+            order.public_id,
+            `${origin}/checkout/success/${order.order_number}`,
+            `${origin}/account/orders/${order.public_id}`
+          );
+          if (stripeRes.checkout_url) {
+            window.location.href = stripeRes.checkout_url;
+            return;
+          }
+        } catch (stripeErr: any) {
+          toast.error(
+            stripeErr.detail ||
+              "Order created, but online payment is unavailable right now."
+          );
+          router.push(`/account/orders/${order.public_id}`);
+          return;
+        }
+      }
 
       toast.success("Order placed successfully!");
       router.push(`/checkout/success/${order.order_number}`);
@@ -197,23 +220,64 @@ export default function CheckoutPage() {
               2. Payment Method
             </h2>
 
-            <div className="rounded-lg border-2 border-primary bg-primary/5 p-4 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="rounded-full bg-primary/10 p-2 text-primary">
-                  <CreditCard className="h-5 w-5" />
+            <div className="space-y-3">
+              <button
+                type="button"
+                onClick={() => setPaymentMethod("COD")}
+                className={`w-full rounded-lg border-2 p-4 flex items-center justify-between text-left transition ${
+                  paymentMethod === "COD"
+                    ? "border-primary bg-primary/5"
+                    : "border-border hover:border-muted-foreground/40"
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="rounded-full bg-primary/10 p-2 text-primary">
+                    <Truck className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-foreground">
+                      Cash on Delivery (COD)
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Pay with cash upon physical parcel delivery at your doorstep
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-xs font-bold text-foreground">
-                    Cash on Delivery (COD)
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Pay with cash upon physical parcel delivery at your doorstep
-                  </p>
+                {paymentMethod === "COD" && (
+                  <span className="rounded-full bg-primary px-2.5 py-0.5 text-[10px] font-bold text-primary-foreground">
+                    Selected
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setPaymentMethod("stripe")}
+                className={`w-full rounded-lg border-2 p-4 flex items-center justify-between text-left transition ${
+                  paymentMethod === "stripe"
+                    ? "border-primary bg-primary/5"
+                    : "border-border hover:border-muted-foreground/40"
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="rounded-full bg-primary/10 p-2 text-primary">
+                    <CreditCard className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-foreground">
+                      Pay Online (Card / Stripe)
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Secure card checkout powered by Stripe
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <span className="rounded-full bg-primary px-2.5 py-0.5 text-[10px] font-bold text-primary-foreground">
-                Default
-              </span>
+                {paymentMethod === "stripe" && (
+                  <span className="rounded-full bg-primary px-2.5 py-0.5 text-[10px] font-bold text-primary-foreground">
+                    Selected
+                  </span>
+                )}
+              </button>
             </div>
           </div>
 
@@ -343,7 +407,7 @@ export default function CheckoutPage() {
                 </span>
               </div>
               <div className="flex justify-between text-base font-bold text-foreground border-t pt-3">
-                <span>Total Due (COD)</span>
+                <span>Total Due ({paymentMethod === "COD" ? "COD" : "Online"})</span>
                 <span>{formatPrice(totalAmount)}</span>
               </div>
             </div>
@@ -362,7 +426,9 @@ export default function CheckoutPage() {
                   </>
                 ) : (
                   <>
-                    Place Order (Cash on Delivery)
+                    {paymentMethod === "COD"
+                      ? "Place Order (Cash on Delivery)"
+                      : "Continue to Card Payment"}
                     <ArrowRight className="h-4 w-4" />
                   </>
                 )}
