@@ -11,6 +11,7 @@ import { formatPrice } from "@/lib/utils";
 import { AddressSelector } from "@/components/checkout/AddressSelector";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { CouponValidateResponse } from "@/lib/types/api";
+import { useQuery } from "@tanstack/react-query";
 import {
   ShieldCheck,
   Truck,
@@ -44,7 +45,14 @@ export default function CheckoutPage() {
     }
   }, [isAuthenticated, isAuthLoading, router]);
 
-  const deliveryCharge = items.length > 0 ? 60 : 0;
+  const { data: storeSettings } = useQuery({
+    queryKey: ["store-settings"],
+    queryFn: () => api.settings.get(),
+    staleTime: 60 * 1000,
+  });
+
+  const configuredDeliveryCharge = storeSettings?.delivery_charge ?? 50;
+  const deliveryCharge = items.length > 0 ? configuredDeliveryCharge : 0;
   const discountAmount = appliedCoupon ? appliedCoupon.discount_amount : 0;
   const totalAmount = Math.max(0, subtotal - discountAmount + deliveryCharge);
 
@@ -95,7 +103,7 @@ export default function CheckoutPage() {
       const order = await api.orders.checkout({
         address_id: selectedAddressId,
         note: orderNote.trim() || undefined,
-        payment_method: "cod",
+        payment_method: "COD",
         coupon_code: appliedCoupon ? appliedCoupon.code : undefined,
       });
 
