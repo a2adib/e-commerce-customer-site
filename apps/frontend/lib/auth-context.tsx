@@ -4,6 +4,8 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { User, LoginPayload, RegisterPayload } from "./types/api";
 import { api, tokenStorage } from "./api-client";
+import { auth as firebaseAuth, googleProvider } from "./firebase";
+import { signInWithPopup, GoogleAuthProvider } from "firebase/auth";
 import toast from "react-hot-toast";
 
 export interface PendingAction {
@@ -18,6 +20,7 @@ interface AuthContextType {
   isLoading: boolean;
   isAuthenticated: boolean;
   login: (payload: LoginPayload, returnUrl?: string) => Promise<void>;
+  loginWithGoogle: (returnUrl?: string) => Promise<void>;
   register: (payload: RegisterPayload, returnUrl?: string) => Promise<void>;
   logout: () => Promise<void>;
   requireAuth: (action: () => void, pending?: PendingAction) => void;
@@ -97,6 +100,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const loginWithGoogle = async (returnUrl?: string) => {
+    try {
+      const result = await signInWithPopup(firebaseAuth, googleProvider);
+      const credential = GoogleAuthProvider.credentialFromResult(result);
+      const idToken = credential?.idToken || (await result.user.getIdToken());
+      await api.auth.loginWithGoogle(idToken);
+      const me = await api.auth.getMe();
+      setUser(me);
+      toast.success(`Welcome back, ${me.name}!`);
+      router.push(returnUrl || "/");
+    } catch (err: any) {
+      toast.error(err.detail || err.message || "Google sign-in failed");
+      throw err;
+    }
+  };
+
   const register = async (payload: RegisterPayload, returnUrl?: string) => {
     try {
       await api.auth.register(payload);
@@ -153,6 +172,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         isAuthenticated: !!user,
         login,
+        loginWithGoogle,
         register,
         logout,
         requireAuth,
