@@ -2,10 +2,15 @@ import { Outlet, Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuthStore } from "../../store/auth";
 
 const navItems = [
+  { label: "Dashboard", path: "/admin/dashboard" },
   { label: "Products", path: "/admin/products" },
   { label: "Orders", path: "/admin/orders" },
   { label: "Categories", path: "/admin/categories/new" },
-  { label: "CMS", path: "/admin/cms" },
+  { label: "Coupons", path: "/admin/coupons" },
+  { label: "Users", path: "/admin/users" },
+  { label: "Home Builder", path: "/admin/home" },
+  { label: "Reviews", path: "/admin/reviews" },
+  { label: "Store Settings", path: "/admin/cms" },
 ];
 
 export function DashboardLayout() {
