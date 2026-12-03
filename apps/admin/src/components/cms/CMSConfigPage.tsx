@@ -2,49 +2,79 @@ import { useEffect, useState, useCallback } from "react";
 import toast from "react-hot-toast";
 import { apiClient } from "../../lib/api";
 
-interface CMSConfig {
-  id: number;
-  key: string;
-  value: string;
+interface StoreSettings {
+  public_id: string;
+  brand_name: string;
+  logo_url?: string | null;
+  delivery_charge: number;
+  updated_at: string;
 }
 
-const DEFAULT_KEYS = ["logo_url", "hero_banner_url", "hero_banner_mobile_url"];
-
 export function CMSConfigPage() {
-  const [configs, setConfigs] = useState<CMSConfig[]>([]);
   const [loading, setLoading] = useState(true);
-  const [editing, setEditing] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [brandName, setBrandName] = useState("");
+  const [logoUrl, setLogoUrl] = useState("");
+  const [deliveryCharge, setDeliveryCharge] = useState("50");
 
-  const loadConfigs = useCallback(async () => {
+  const loadSettings = useCallback(async () => {
     try {
-      const data = await apiClient<CMSConfig[]>("/api/cms");
-      setConfigs(data);
-      const map: Record<string, string> = {};
-      for (const c of data) map[c.key] = c.value;
-      for (const key of DEFAULT_KEYS) if (!map[key]) map[key] = "";
-      setEditing(map);
-    } catch {
-      const map: Record<string, string> = {};
-      for (const key of DEFAULT_KEYS) map[key] = "";
-      setEditing(map);
+      const data = await apiClient<StoreSettings>("/settings");
+      setBrandName(data.brand_name || "My Store");
+      setLogoUrl(data.logo_url || "");
+      setDeliveryCharge(String(data.delivery_charge ?? 50));
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to load store settings");
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => { loadConfigs(); }, [loadConfigs]);
+  useEffect(() => {
+    loadSettings();
+  }, [loadSettings]);
 
-  const handleSave = async (key: string) => {
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingLogo(true);
     try {
-      await apiClient("/api/admin/cms", {
-        method: "PUT",
-        body: JSON.stringify({ key, value: editing[key] }),
+      const fd = new FormData();
+      fd.append("file", file);
+      const uploaded = await apiClient<{ url: string }>("/media/upload", {
+        method: "POST",
+        body: fd,
       });
-      toast.success(`${key} updated`);
-      loadConfigs();
+      if (uploaded?.url) {
+        setLogoUrl(uploaded.url);
+        toast.success("Logo uploaded");
+      }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Update failed";
-      toast.error(msg);
+      toast.error(err instanceof Error ? err.message : "Logo upload failed");
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await apiClient<StoreSettings>("/settings", {
+        method: "PUT",
+        body: JSON.stringify({
+          brand_name: brandName.trim(),
+          logo_url: logoUrl.trim() || null,
+          delivery_charge: parseFloat(deliveryCharge || "0"),
+        }),
+      });
+      toast.success("Store settings updated");
+      loadSettings();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Update failed");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -52,44 +82,73 @@ export function CMSConfigPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <h1 className="mb-8 text-2xl font-bold">CMS Configuration</h1>
+      <h1 className="mb-2 text-2xl font-bold">Store Settings</h1>
       <p className="mb-6 text-sm text-gray-500">
-        Manage store assets via Firebase Storage URLs. Upload images to Firebase and paste the public URL below.
+        Configure your storefront brand name, logo, and default delivery charge.
       </p>
 
-      <div className="space-y-6">
-        {DEFAULT_KEYS.map((key) => {
-          const config = configs.find((c) => c.key === key);
-          return (
-            <div key={key} className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
-              <label className="mb-2 block text-sm font-medium capitalize">
-                {key.replace(/_/g, " ")}
-              </label>
+      <form onSubmit={handleSave} className="space-y-6 rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
+        <div>
+          <label className="mb-1 block text-sm font-medium">Brand Name *</label>
+          <input
+            type="text"
+            required
+            value={brandName}
+            onChange={(e) => setBrandName(e.target.value)}
+            className="input-field"
+            placeholder="STOREFRONT"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1 block text-sm font-medium">Store Logo URL</label>
+          <div className="flex gap-2">
+            <input
+              type="url"
+              value={logoUrl}
+              onChange={(e) => setLogoUrl(e.target.value)}
+              className="input-field flex-1"
+              placeholder="https://..."
+            />
+            <label className="cursor-pointer rounded-lg border border-gray-300 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50">
+              {uploadingLogo ? "Uploading..." : "Upload"}
               <input
-                type="url"
-                value={editing[key] || ""}
-                onChange={(e) => setEditing((prev) => ({ ...prev, [key]: e.target.value }))}
-                className="input-field mb-3"
-                placeholder="https://firebasestorage.googleapis.com/..."
+                type="file"
+                accept="image/*"
+                onChange={handleLogoUpload}
+                disabled={uploadingLogo}
+                className="hidden"
               />
-              {editing[key] && (
-                <img src={editing[key]} alt={key} className="mb-3 h-32 w-full rounded-lg object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
-              )}
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-gray-400">
-                  {config ? "Saved" : "Not set"}
-                </span>
-                <button
-                  onClick={() => handleSave(key)}
-                  className="rounded-lg bg-black px-4 py-1.5 text-xs font-semibold text-white hover:bg-gray-800"
-                >
-                  Save
-                </button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+            </label>
+          </div>
+          {logoUrl && (
+            <img
+              src={logoUrl}
+              alt="Logo preview"
+              className="mt-3 h-20 rounded-lg border bg-gray-50 object-contain p-2"
+              onError={(e) => {
+                (e.target as HTMLImageElement).style.display = "none";
+              }}
+            />
+          )}
+        </div>
+
+        <div>
+          <label className="mb-1 block text-sm font-medium">Default Delivery Charge</label>
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            value={deliveryCharge}
+            onChange={(e) => setDeliveryCharge(e.target.value)}
+            className="input-field"
+          />
+        </div>
+
+        <button type="submit" disabled={saving} className="btn-primary w-full">
+          {saving ? "Saving..." : "Save Settings"}
+        </button>
+      </form>
     </div>
   );
 }
