@@ -40,14 +40,24 @@ export function CategoryCreatePage() {
     }
     setSubmitting(true);
     try {
-      const fd = new FormData();
-      fd.append("name", name.trim());
-      if (description.trim()) fd.append("description", description.trim());
-      if (imageFile) fd.append("image", imageFile);
+      let image_url: string | undefined;
+      if (imageFile) {
+        const fd = new FormData();
+        fd.append("file", imageFile);
+        const uploaded = await apiClient<{ url: string }>("/media/upload", {
+          method: "POST",
+          body: fd,
+        });
+        image_url = uploaded?.url;
+      }
 
-      await apiClient("/api/admin/categories", {
+      await apiClient("/admin/categories", {
         method: "POST",
-        body: fd,
+        body: JSON.stringify({
+          name: name.trim(),
+          description: description.trim() || undefined,
+          image_url,
+        }),
       });
       toast.success(`Category "${name}" created!`);
       navigate("/admin/products/new");
@@ -63,7 +73,11 @@ export function CategoryCreatePage() {
     <div className="mx-auto max-w-xl">
       <div className="mb-8 flex items-center justify-between">
         <h1 className="text-2xl font-bold">New Category</h1>
-        <button onClick={() => navigate("/admin/products")} className="text-sm text-gray-500 hover:text-gray-700">
+        <button
+          type="button"
+          onClick={() => navigate("/admin/products")}
+          className="text-sm text-gray-500 hover:text-gray-700"
+        >
           Back
         </button>
       </div>
@@ -92,7 +106,6 @@ export function CategoryCreatePage() {
           />
         </div>
 
-        {/* Image upload */}
         <div>
           <label className="mb-1 block text-sm font-medium">Image (optional)</label>
           {imagePreview && (
@@ -100,7 +113,10 @@ export function CategoryCreatePage() {
               <img src={imagePreview} alt="Preview" className="h-full w-full object-cover" />
               <button
                 type="button"
-                onClick={() => { setImageFile(null); setImagePreview(null); }}
+                onClick={() => {
+                  setImageFile(null);
+                  setImagePreview(null);
+                }}
                 className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-xs text-white hover:bg-red-600"
               >
                 ✕
