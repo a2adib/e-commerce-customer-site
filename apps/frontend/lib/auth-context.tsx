@@ -4,7 +4,7 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { User, LoginPayload, RegisterPayload } from "./types/api";
 import { api, tokenStorage } from "./api-client";
-import { auth as firebaseAuth, googleProvider } from "./firebase";
+import { getFirebaseAuth, googleProvider } from "./firebase";
 import { signInWithPopup, GoogleAuthProvider } from "firebase/auth";
 import toast from "react-hot-toast";
 
@@ -102,6 +102,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const loginWithGoogle = async (returnUrl?: string) => {
     try {
+      const firebaseAuth = getFirebaseAuth();
+      if (!firebaseAuth) {
+        throw new Error(
+          "Google sign-in is not configured. Set NEXT_PUBLIC_FIREBASE_API_KEY in .env.local."
+        );
+      }
       const result = await signInWithPopup(firebaseAuth, googleProvider);
       const credential = GoogleAuthProvider.credentialFromResult(result);
       const idToken = credential?.idToken || (await result.user.getIdToken());
