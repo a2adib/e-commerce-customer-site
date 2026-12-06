@@ -1,5 +1,5 @@
-import { initializeApp, getApps } from "firebase/app";
-import { getAuth, GoogleAuthProvider } from "firebase/auth";
+import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
+import { getAuth, GoogleAuthProvider, type Auth } from "firebase/auth";
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "",
@@ -10,6 +10,22 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || "",
 };
 
-const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
-export const auth = getAuth(app);
+export const isFirebaseConfigured = Boolean(firebaseConfig.apiKey);
+
+let cachedApp: FirebaseApp | null = null;
+let cachedAuth: Auth | null = null;
+
+export function getFirebaseAuth(): Auth | null {
+  if (typeof window === "undefined" || !isFirebaseConfigured) {
+    return null;
+  }
+  if (!cachedApp) {
+    cachedApp = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
+  }
+  if (!cachedAuth) {
+    cachedAuth = getAuth(cachedApp);
+  }
+  return cachedAuth;
+}
+
 export const googleProvider = new GoogleAuthProvider();
